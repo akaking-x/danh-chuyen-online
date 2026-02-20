@@ -1,0 +1,17 @@
+{
+  "name": "Đánh Chuyền Online",
+  "short_name": "Đánh Chuyền",
+  "description": "Trò chơi dân gian Việt Nam — đánh chuyền online 2 người",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF8F0",
+  "theme_color": "#C41E3A",
+  "icons": [
+    {
+      "src": "/icons/icon-192.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

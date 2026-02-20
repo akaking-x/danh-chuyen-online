@@ -1,0 +1,18 @@
+{
+  "name": "danh-chuyen-online",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Đánh Chuyền Online — Trò chơi dân gian Việt Nam multiplayer",
+  "scripts": {
+    "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
+    "dev:server": "cd server && npm run dev",
+    "dev:client": "cd client && npm run dev",
+    "build": "cd client && npm run build && cd ../server && npm run build",
+    "start": "cd server && npm start",
+    "tunnel": "npx cloudflared tunnel --url http://localhost:3456",
+    "setup": "npm install && cd shared && npm install && cd ../server && npm install && cd ../client && npm install"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

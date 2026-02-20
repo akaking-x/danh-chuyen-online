@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#C41E3A" />
+  <meta name="description" content="Đánh Chuyền Online — Trò chơi dân gian Việt Nam" />
+  <!-- PWA — iOS -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Đánh Chuyền" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <!-- PWA — Android -->
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Đánh Chuyền Online</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700&family=Dancing+Script:wght@600&subset=vietnamese,latin&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html {
+      font-size: 16px;
+      -webkit-text-size-adjust: 100%;
+      /* Prevent overscroll bounce / swipe-back on iOS & Android */
+      overscroll-behavior: none;
+    }
+    body {
+      font-family: 'Inter', 'Noto Sans', sans-serif;
+      background: #FFF8F0;
+      color: #2D1B0E;
+      min-height: 100dvh;
+      overflow: hidden;
+      position: fixed;
+      width: 100%;
+      height: 100%;
+      /* Kill all default mobile gestures */
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+      touch-action: manipulation;
+      overscroll-behavior: none;
+    }
+    #root {
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    /* Allow selection only on text inputs */
+    input, textarea { -webkit-user-select: text; user-select: text; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>
