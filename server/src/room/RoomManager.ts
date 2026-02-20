@@ -30,6 +30,32 @@ export class RoomManager {
     return room;
   }
 
+  createSinglePlayerRoom(playerId: string, options?: { sandbox?: boolean }): GameRoom | { error: string } {
+    if (this.rooms.size >= SERVER_CONFIG.MAX_ROOMS) {
+      return { error: 'Đã đạt giới hạn phòng. Vui lòng thử lại sau.' };
+    }
+
+    const id = uuidv4();
+    const code = this.generateCode();
+
+    const room: GameRoom = {
+      id,
+      code,
+      players: [playerId, '__bot__'],
+      readyState: [true, true],
+      state: 'waiting',
+      gameState: null,
+      createdAt: Date.now(),
+      singlePlayer: true,
+      sandbox: options?.sandbox || false,
+    };
+
+    this.rooms.set(id, room);
+    this.codeIndex.set(code, id);
+    console.log(`[ROOM] Created single-player room ${code} (${id}) by player ${playerId}`);
+    return room;
+  }
+
   getById(id: string): GameRoom | undefined {
     return this.rooms.get(id);
   }

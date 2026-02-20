@@ -6,6 +6,7 @@ import BocLoiScreen from './BocLoiScreen';
 import OanTuTiOverlay from './OanTuTiOverlay';
 import BomNoOverlay from './BomNoOverlay';
 import MiniMathOverlay from './MiniMathOverlay';
+import SandboxPanel from './SandboxPanel';
 import PowerBar, { isDesktop } from './PowerBar';
 import { AugmentIcon } from './AugmentIcons';
 import { audioManager } from '../audio/AudioManager';
@@ -27,7 +28,7 @@ export default function GameBoard() {
   const {
     auth, gameState, scores, currentPhaseData,
     tossSwipe, pickStick, catchPosition, sendEmoji, sendHandMove,
-    augment, opponentHandPos, surrender,
+    augment, opponentHandPos, surrender, isSandbox,
   } = useGameStore();
 
   const sceneContainerRef = useRef<HTMLDivElement>(null);
@@ -538,7 +539,7 @@ export default function GameBoard() {
     scene.setBlurVisionEffect(myDebuff('BLUR_VISION'));
     scene.setGrayscaleEffect(myDebuff('GRAYSCALE'));
     scene.setTunnelVisionEffect(myDebuff('TUNNEL_VISION'));
-    scene.setScreenGlitchEffect(myDebuff('SCREEN_GLITCH') && phase === 'catch');
+    scene.setScreenGlitchEffect(myDebuff('SCREEN_GLITCH'));
   }, [isMyTurn, activeDebuffs, phase]);
 
   // === AUGMENT: PHANTOM_BALL ===
@@ -593,6 +594,7 @@ export default function GameBoard() {
         swipePickedRef.current.add(stickIndex);
         audioManager.sfx('pick');
         pickStick(stickIndex);
+        scene.triggerPickEffect(stickIndex);
       }
     }
   }, [phase, isMyTurn, gameState?.sticks, pickStick]);
@@ -967,6 +969,9 @@ export default function GameBoard() {
         {augment.miniGame?.type === 'oan_tu_ti' && <OanTuTiOverlay />}
         {augment.miniGame?.type === 'bom_no' && <BomNoOverlay />}
         {augment.miniGame?.type === 'mini_math' && <MiniMathOverlay />}
+
+        {/* Sandbox augment panel */}
+        {isSandbox && <SandboxPanel />}
 
         {/* Debuff toast notification */}
         {augment.debuffToast && isMyTurn && (

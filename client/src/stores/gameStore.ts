@@ -60,6 +60,7 @@ interface GameStore {
   ui: UIState;
   augment: AugmentState;
   opponentHandPos: { x: number; z: number } | null;
+  isSandbox: boolean;
 
   // Phase-specific
   currentPhaseData: {
@@ -101,6 +102,9 @@ interface GameStore {
   bocLoiReroll: () => void;
   surrender: () => void;
   cleanseDebuff: (augmentId: AugmentId) => void;
+  playSinglePlayer: () => void;
+  playSandbox: () => void;
+  sandboxToggleAugment: (augmentId: AugmentId) => void;
   tryReconnect: () => Promise<void>;
 }
 
@@ -643,6 +647,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     ui: { soundOn: true, connecting: false, error: null, countdown: null, floatingEmojis: [] },
     augment: { ...initialAugmentState },
     opponentHandPos: null,
+    isSandbox: false,
 
     quickJoin: async (displayName: string) => {
       set(s => ({ ui: { ...s.ui, connecting: true, error: null } }));
@@ -737,6 +742,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         scores: {},
         ui: { soundOn: true, connecting: false, error: null, countdown: null, floatingEmojis: [] },
         augment: { ...initialAugmentState },
+        isSandbox: false,
       });
     },
 
@@ -754,6 +760,19 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     surrender: () => {
       socketClient.emit(CLIENT_EVENTS.SURRENDER);
+    },
+
+    playSinglePlayer: () => {
+      socketClient.emit(CLIENT_EVENTS.SINGLE_PLAYER_START);
+    },
+
+    playSandbox: () => {
+      set({ isSandbox: true });
+      socketClient.emit(CLIENT_EVENTS.SANDBOX_START);
+    },
+
+    sandboxToggleAugment: (augmentId: AugmentId) => {
+      socketClient.emit(CLIENT_EVENTS.SANDBOX_TOGGLE_AUGMENT, { augmentId });
     },
 
     cleanseDebuff: (augmentId: AugmentId) => {

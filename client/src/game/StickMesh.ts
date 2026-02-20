@@ -104,6 +104,7 @@ export class StickMesh {
   private ghostMaterial: THREE.MeshToonMaterial;
   private _picked = false;
   private _pickAnimProgress = 0;
+  private _pickPunchProgress = 0; // scale punch before float
   private _showTapTarget = false;
   private _isGhost = false;
   private _hidden = false; // for blindfold
@@ -230,7 +231,10 @@ export class StickMesh {
 
     if (state.picked && !this._picked) {
       this._picked = true;
+      this._pickPunchProgress = 0;
       this.cylinder.material = this.highlightMaterial;
+      // Golden glow flash: briefly boost emissive
+      this.highlightMaterial.emissive.set(0xaa8800);
     }
 
     // Ghost stick: apply ghost material
@@ -251,10 +255,33 @@ export class StickMesh {
   update(deltaTime: number): void {
     const time = Date.now() * 0.001;
 
-    // Pick animation: float up and fade
+    // Pick animation: scale punch → float up with spiral → fade
     if (this._picked && this._pickAnimProgress < 1) {
+      // Phase 1: Scale punch (first 80ms ≈ progress 0-0.2)
+      this._pickPunchProgress = Math.min(1, this._pickPunchProgress + deltaTime * 12.5);
+      if (this._pickPunchProgress < 1) {
+        // Elastic punch: scale up to 1.3x then back to 1.0x
+        const t = this._pickPunchProgress;
+        const punch = t < 0.4
+          ? 1.0 + 0.3 * (t / 0.4)
+          : 1.0 + 0.3 * (1 - (t - 0.4) / 0.6);
+        this.group.scale.setScalar(punch);
+      } else {
+        this.group.scale.setScalar(1.0);
+      }
+
+      // Phase 2: Float up with spiral rotation
       this._pickAnimProgress = Math.min(1, this._pickAnimProgress + deltaTime * 2.5);
       this.group.position.y = 0.04 + this._pickAnimProgress * 1.5;
+      // Spiral rotation while floating
+      this.group.rotation.z = this._pickAnimProgress * Math.PI * 3;
+
+      // Fade emissive back to normal over time
+      const emissiveFade = Math.max(0, 1 - this._pickAnimProgress * 3);
+      const emR = 0.2 * emissiveFade + 0.2 * 0.13;
+      const emG = 0.53 * emissiveFade + 0.13 * 0.13;
+      this.highlightMaterial.emissive.setRGB(emR, emG, 0);
+
       // Fade out
       if (this._pickAnimProgress > 0.6) {
         this.group.visible = false;
@@ -330,6 +357,14 @@ export class StickMesh {
     return this._picked;
   }
 
+  isPickAnimating(): boolean {
+    return this._picked && this._pickAnimProgress < 0.6;
+  }
+
+  getWorldPosition(): THREE.Vector3 {
+    return this.group.position.clone();
+  }
+
   // New augment methods
   setJitter(active: boolean, time: number): void {
     if (active) {
@@ -369,6 +404,7 @@ export class StickMesh {
   reset(): void {
     this._picked = false;
     this._pickAnimProgress = 0;
+    this._pickPunchProgress = 0;
     this._isGhost = false;
     this._hidden = false;
     this._shrunk = false;
@@ -376,6 +412,7 @@ export class StickMesh {
     this._currentScale = 1.0;
     this.group.visible = true;
     this.group.position.y = 0.04;
+    this.group.rotation.z = 0;
     this.group.scale.setScalar(1.0);
     this.cylinder.material = this.baseMaterial;
   }

@@ -178,7 +178,7 @@ function resolveOanTuTi(
 
 function emitToRoom(io: Server, room: GameRoom, playerManager: PlayerManager, event: string, data: any): void {
   for (const pid of room.players) {
-    if (!pid) continue;
+    if (!pid || pid === '__bot__') continue;
     const p = playerManager.getById(pid);
     if (p?.socketId) {
       io.to(p.socketId).emit(event, data);
@@ -187,6 +187,7 @@ function emitToRoom(io: Server, room: GameRoom, playerManager: PlayerManager, ev
 }
 
 function emitToPlayer(io: Server, playerManager: PlayerManager, playerId: string, event: string, data: any): void {
+  if (playerId === '__bot__') return;
   const p = playerManager.getById(playerId);
   if (p?.socketId) {
     io.to(p.socketId).emit(event, data);
@@ -300,6 +301,56 @@ export function setupSocketHandlers(
     // ── Leave Room ──
     socket.on(CLIENT_EVENTS.LEAVE_ROOM, () => {
       handleLeaveRoom(playerId, socket, io, playerManager, roomManager);
+    });
+
+    // ── Single Player ──
+    socket.on(CLIENT_EVENTS.SINGLE_PLAYER_START, () => {
+      if (rateLimit(socket.id)) return;
+      const result = roomManager.createSinglePlayerRoom(playerId);
+      if ('error' in result) {
+        socket.emit(SERVER_EVENTS.ERROR, { message: result.error, code: 'ROOM_ERROR' });
+        return;
+      }
+      playerManager.setCurrentRoom(playerId, result.id);
+      startGame(io, result, playerManager, roomManager);
+    });
+
+    // ── Sandbox ──
+    socket.on(CLIENT_EVENTS.SANDBOX_START, () => {
+      if (rateLimit(socket.id)) return;
+      const result = roomManager.createSinglePlayerRoom(playerId, { sandbox: true });
+      if ('error' in result) {
+        socket.emit(SERVER_EVENTS.ERROR, { message: result.error, code: 'ROOM_ERROR' });
+        return;
+      }
+      playerManager.setCurrentRoom(playerId, result.id);
+      startGame(io, result, playerManager, roomManager);
+    });
+
+    socket.on(CLIENT_EVENTS.SANDBOX_TOGGLE_AUGMENT, (data: { augmentId: AugmentId }) => {
+      if (rateLimit(socket.id)) return;
+      const player = playerManager.getById(playerId);
+      if (!player?.currentRoomId) return;
+      const room = roomManager.getById(player.currentRoomId);
+      if (!room?.gameState || !room.sandbox) return;
+
+      const effects = room.gameState.activeEffects[playerId];
+      if (!effects) return;
+
+      if (effects.activeDebuffs.includes(data.augmentId)) {
+        effects.activeDebuffs = effects.activeDebuffs.filter(id => id !== data.augmentId);
+      } else {
+        effects.activeDebuffs.push(data.augmentId);
+      }
+      room.gameState.activeEffects = {
+        ...room.gameState.activeEffects,
+        [playerId]: { ...effects },
+      };
+
+      emitToPlayer(io, playerManager, playerId, SERVER_EVENTS.DEBUFF_ACTIVE, {
+        playerId,
+        debuffs: effects.activeDebuffs,
+      });
     });
 
     // ── Ready ──
@@ -756,6 +807,37 @@ export function setupSocketHandlers(
 
       clearPhaseTimer(room.id);
 
+      // Single player: just end the game with results
+      if (room.singlePlayer) {
+        room.gameState.phase = 'game_over';
+        const result = {
+          winnerId: null,
+          loserId: playerId,
+          reason: 'opponent_forfeit' as const,
+          finalScores: {} as any,
+          duration: Date.now() - room.gameState.startedAt,
+        };
+        for (const pid of room.players) {
+          if (!pid) continue;
+          const p = pid === '__bot__' ? null : playerManager.getById(pid);
+          result.finalScores[pid] = {
+            playerId: pid,
+            displayName: pid === '__bot__' ? 'Bot' : (p?.displayName || ''),
+            highestBan: room.gameState.players[pid]?.currentBan || 1,
+            totalScore: room.gameState.players[pid]?.totalScore || 0,
+            perfectCount: 0, goodCount: 0, missCount: 0, maxCombo: 0,
+          };
+        }
+        emitToRoom(io, room, playerManager, SERVER_EVENTS.GAME_OVER, { result });
+        roomManager.setGameState(room.id, 'finished');
+        gameInstances.delete(room.id);
+        setTimeout(() => {
+          playerManager.setCurrentRoom(playerId, null);
+          roomManager.deleteRoom(room.id);
+        }, 5000);
+        return;
+      }
+
       const opponentId = room.players.find(id => id !== null && id !== playerId);
       if (!opponentId) return;
 
@@ -804,6 +886,15 @@ export function setupSocketHandlers(
       if (!room) return;
 
       if (room.state === 'playing') {
+        // Single player: clean up room on disconnect
+        if (room.singlePlayer) {
+          clearPhaseTimer(room.id);
+          gameInstances.delete(room.id);
+          playerManager.setCurrentRoom(playerId, null);
+          roomManager.deleteRoom(room.id);
+          return;
+        }
+
         // Start reconnect timer
         const opponentSocketId = getOpponentSocketId(room, playerId, playerManager);
         if (opponentSocketId) {
@@ -887,6 +978,21 @@ function startGame(
 
   room.gameState = gameState;
   roomManager.setGameState(room.id, 'playing');
+
+  // Single player: skip countdown, start immediately
+  if (room.singlePlayer) {
+    // Always set turn to the real player
+    room.gameState.currentTurn = p1Id;
+    room.gameState.phase = 'toss';
+    room.gameState.phaseStartedAt = Date.now();
+    room.gameState.phaseDeadline = 0;
+    emitToRoom(io, room, playerManager, SERVER_EVENTS.GAME_START, { gameState: room.gameState });
+    emitTossPhase(io, room, playerManager, roomManager);
+    setPhaseTimer(room.id, () => {
+      autoFailPhase(io, room, playerManager, roomManager, 'toss', 'Het thoi gian hat bong!');
+    }, TIMING_CONFIG.AFK_TIMEOUT);
+    return;
+  }
 
   // Countdown
   let countdown = TIMING_CONFIG.COUNTDOWN_SECONDS;
@@ -1026,6 +1132,45 @@ function handleBocLoiPhase(
   const gameLogic = gameInstances.get(room.id);
   if (!gameLogic) return;
 
+  // Sandbox: skip boc_loi entirely — player controls debuffs manually
+  if (room.sandbox) {
+    room.gameState = { ...state, phase: 'ban_success' as any };
+    handleBanSuccess(io, room, playerManager, roomManager, room.gameState!, playerId);
+    return;
+  }
+
+  // Single player: auto-select for both players immediately
+  if (room.singlePlayer) {
+    const playerIds = Object.keys(state.players);
+    room.gameState = { ...state, bocLoiSelections: {}, bocLoiPlayerId: null };
+
+    for (const pid of playerIds) {
+      const offering = gameLogic.augmentManager.generateOffering(room.gameState!, pid);
+      if (offering.augments.length === 0) continue;
+      const randomAugment = offering.augments[Math.floor(Math.random() * offering.augments.length)];
+      const result = gameLogic.processBocLoiSelect(room.gameState!, pid, randomAugment.id);
+      if ('newState' in result) {
+        room.gameState = result.newState;
+        emitToRoom(io, room, playerManager, SERVER_EVENTS.BOC_LOI_RESULT, {
+          augment: randomAugment, playerId: pid,
+        });
+        emitToRoom(io, room, playerManager, SERVER_EVENTS.AUGMENT_APPLIED, {
+          augmentId: randomAugment.id, playerId: pid,
+        });
+        const opponentOfPid = playerIds.find(id => id !== pid);
+        if (opponentOfPid) {
+          emitToRoom(io, room, playerManager, SERVER_EVENTS.DEBUFF_ACTIVE, {
+            playerId: opponentOfPid,
+            debuffs: room.gameState!.activeEffects[opponentOfPid]?.activeDebuffs || [],
+          });
+        }
+      }
+    }
+    emitToRoom(io, room, playerManager, SERVER_EVENTS.SCORE_UPDATE, { scores: room.gameState!.players });
+    handleBanSuccess(io, room, playerManager, roomManager, room.gameState!, playerId);
+    return;
+  }
+
   // Generate offerings for BOTH players
   const playerIds = Object.keys(state.players);
   const offerings: Record<string, import('../../../shared/types').BocLoiOffering> = {};
@@ -1134,9 +1279,15 @@ function handleBanSuccess(
   setTimeout(() => {
     if (!room.gameState) return;
 
-    // If this player finished all bàn, switch turn to opponent
+    // If this player finished all bàn
     const finishedPlayers = room.gameState.finishedPlayers || [];
     if (finishedPlayers.includes(playerId)) {
+      // Single player: game over immediately when all bàn completed
+      if (room.singlePlayer) {
+        room.gameState.phase = 'game_over';
+        handleGameOver(io, room, playerManager, roomManager, room.gameState);
+        return;
+      }
       // Check if opponent also finished — if so, game over
       const otherPlayerId = Object.keys(room.gameState.players).find(id => id !== playerId);
       if (!otherPlayerId || finishedPlayers.includes(otherPlayerId)) {
@@ -1186,6 +1337,24 @@ function schedulePhaseTransition(
       if (!room.gameState) return;
       const gameLogic = gameInstances.get(room.id);
       if (!gameLogic) return;
+
+      // Single player: don't switch turns, just restart toss for same player
+      if (room.singlePlayer) {
+        room.gameState.phase = 'toss';
+        room.gameState.phaseStartedAt = Date.now();
+        room.gameState.phaseDeadline = 0;
+        // Reset ball
+        const banConfig = room.gameState.currentBanConfig;
+        room.gameState.ball = {
+          position: { x: 0.5, y: 0.4 }, velocity: { x: 0, y: 0 },
+          airTime: banConfig.airTime, launchTime: 0, state: 'held' as const,
+        };
+        emitTossPhase(io, room, playerManager, roomManager);
+        setPhaseTimer(room.id, () => {
+          autoFailPhase(io, room, playerManager, roomManager, 'toss', 'Het thoi gian hat bong!');
+        }, TIMING_CONFIG.AFK_TIMEOUT);
+        return;
+      }
 
       const playerIds = Object.keys(state.players);
       const otherPlayer = playerIds.find(id => id !== state.currentTurn);
@@ -1289,6 +1458,10 @@ function handleGameOver(
 
   // Fill in display names
   for (const [pid, score] of Object.entries(result.finalScores)) {
+    if (pid === '__bot__') {
+      score.displayName = 'Bot';
+      continue;
+    }
     const p = playerManager.getById(pid);
     if (p) score.displayName = p.displayName;
   }
@@ -1301,7 +1474,7 @@ function handleGameOver(
   // Cleanup room after delay
   setTimeout(() => {
     for (const pid of room.players) {
-      if (pid) playerManager.setCurrentRoom(pid, null);
+      if (pid && pid !== '__bot__') playerManager.setCurrentRoom(pid, null);
     }
     roomManager.deleteRoom(room.id);
   }, 10000);

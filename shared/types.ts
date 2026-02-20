@@ -42,6 +42,8 @@ export interface GameRoom {
   state: RoomState;
   gameState: GameState | null;
   createdAt: number;
+  singlePlayer?: boolean;
+  sandbox?: boolean;
 }
 
 // ─── Game State ──────────────────────────────────────────────

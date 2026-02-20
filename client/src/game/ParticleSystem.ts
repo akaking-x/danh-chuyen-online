@@ -193,6 +193,59 @@ export class ParticleSystem {
     }
   }
 
+  emitPickBurst(origin: THREE.Vector3): void {
+    const pickColors = [0xffd700, 0xffffff, 0xffec8b, 0xffc125];
+    for (let i = 0; i < 12; i++) {
+      if (this.particles.length >= this.maxParticles) break;
+      const angle = (i / 12) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+      const speed = 1.5 + Math.random() * 1.5;
+      this.particles.push({
+        position: origin.clone().add(new THREE.Vector3(
+          (Math.random() - 0.5) * 0.1,
+          Math.random() * 0.1,
+          (Math.random() - 0.5) * 0.1,
+        )),
+        velocity: new THREE.Vector3(
+          Math.cos(angle) * speed,
+          0.8 + Math.random() * 1.2,
+          Math.sin(angle) * speed,
+        ),
+        life: 0.6,
+        maxLife: 0.6,
+        color: new THREE.Color(pickColors[Math.floor(Math.random() * pickColors.length)]),
+        size: 0.03 + Math.random() * 0.05,
+        rotation: Math.random() * Math.PI * 2,
+        rotationSpeed: (Math.random() - 0.5) * 6,
+        type: 1, // sparkle
+      });
+    }
+  }
+
+  emitPickTrail(origin: THREE.Vector3): void {
+    for (let i = 0; i < 2; i++) {
+      if (this.particles.length >= this.maxParticles) break;
+      this.particles.push({
+        position: origin.clone().add(new THREE.Vector3(
+          (Math.random() - 0.5) * 0.15,
+          -0.05,
+          (Math.random() - 0.5) * 0.15,
+        )),
+        velocity: new THREE.Vector3(
+          (Math.random() - 0.5) * 0.3,
+          -0.2 + Math.random() * 0.3,
+          (Math.random() - 0.5) * 0.3,
+        ),
+        life: 0.4,
+        maxLife: 0.4,
+        color: new THREE.Color(Math.random() > 0.5 ? 0xffd700 : 0xffffff),
+        size: 0.02 + Math.random() * 0.03,
+        rotation: Math.random() * Math.PI * 2,
+        rotationSpeed: (Math.random() - 0.5) * 3,
+        type: 1, // sparkle
+      });
+    }
+  }
+
   update(deltaTime: number): void {
     const gravity = -9.8;
 

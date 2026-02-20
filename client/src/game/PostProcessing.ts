@@ -167,24 +167,33 @@ const AugmentEffectsShader = {
       vec2 uv = vUv;
       vec2 texel = 1.0 / uResolution;
 
-      // ── SCREEN_GLITCH: chromatic aberration + UV jitter ──
+      // ── SCREEN_GLITCH: dynamic animated glitch distortion ──
       if (uScreenGlitch > 0.0) {
-        // Frequent scanline offset (more lines, bigger shift)
-        float scanline = step(0.92, hash(vec2(floor(uTime * 20.0), floor(vUv.y * 30.0))));
-        uv.x += scanline * 0.06 * uScreenGlitch;
+        float t = uTime;
 
-        // Periodic large glitch (more frequent, bigger displacement)
-        float bigGlitch = step(0.90, hash(vec2(floor(uTime * 5.0), 0.0)));
-        uv.y += bigGlitch * sin(uTime * 50.0) * 0.05 * uScreenGlitch;
+        // Animated scanline bands that shift over time
+        float band = sin(vUv.y * 40.0 + t * 8.0) * sin(vUv.y * 17.0 - t * 3.0);
+        float scanline = smoothstep(0.7, 1.0, band);
+        uv.x += scanline * 0.04 * sin(t * 15.0) * uScreenGlitch;
 
-        // Horizontal tear: random horizontal slice offset
-        float tearSlice = step(0.85, hash(vec2(floor(uTime * 12.0), floor(vUv.y * 8.0))));
-        uv.x += tearSlice * (hash(vec2(floor(uTime * 7.0), vUv.y)) - 0.5) * 0.12 * uScreenGlitch;
+        // Rolling wave distortion — continuous horizontal wobble
+        float wave = sin(vUv.y * 12.0 + t * 6.0) * sin(t * 2.3) * 0.015;
+        uv.x += wave * uScreenGlitch;
 
-        // Frame stutter: freeze UV to a snapped grid
-        float stutter = step(0.96, hash(vec2(floor(uTime * 4.0), 2.0)));
-        if (stutter > 0.5) {
-          uv = floor(uv * 6.0) / 6.0;
+        // Periodic large glitch burst — smooth sine envelope
+        float burstEnv = pow(max(0.0, sin(t * 1.7)), 12.0);
+        uv.y += burstEnv * sin(t * 47.0) * 0.04 * uScreenGlitch;
+        uv.x += burstEnv * sin(t * 31.0 + vUv.y * 5.0) * 0.06 * uScreenGlitch;
+
+        // Horizontal tear slices — animated position
+        float tearY = fract(t * 0.4) * 1.2 - 0.1;
+        float tearBand = smoothstep(0.0, 0.02, abs(vUv.y - tearY) - 0.03);
+        uv.x += (1.0 - tearBand) * sin(t * 20.0) * 0.08 * uScreenGlitch;
+
+        // Pixelation stutter — brief moments of blockiness
+        float stutterPulse = pow(max(0.0, sin(t * 3.5)), 20.0);
+        if (stutterPulse > 0.5) {
+          uv = floor(uv * 8.0) / 8.0;
         }
       }
 
@@ -207,25 +216,26 @@ const AugmentEffectsShader = {
         color = texture2D(tDiffuse, uv);
       }
 
-      // ── SCREEN_GLITCH: chromatic aberration ──
+      // ── SCREEN_GLITCH: animated chromatic aberration ──
       if (uScreenGlitch > 0.0) {
-        // Stronger chromatic aberration (6x instead of 3x)
-        float aberration = 6.0 * texel.x * uScreenGlitch;
+        // Pulsing chromatic aberration — oscillates in strength
+        float abPulse = 3.0 + sin(uTime * 4.0) * 3.0 + pow(max(0.0, sin(uTime * 1.7)), 12.0) * 8.0;
+        float aberration = abPulse * texel.x * uScreenGlitch;
         color.r = texture2D(tDiffuse, uv + vec2(aberration, 0.0)).r;
         color.b = texture2D(tDiffuse, uv - vec2(aberration, 0.0)).b;
 
-        // Heavy scanlines
-        float scanlinePattern = sin(vUv.y * uResolution.y * 1.5) * 0.5 + 0.5;
-        color.rgb *= 0.82 + scanlinePattern * 0.18 * uScreenGlitch;
+        // Rolling scanlines
+        float scanlinePattern = sin((vUv.y + uTime * 0.3) * uResolution.y * 1.5) * 0.5 + 0.5;
+        color.rgb *= 0.85 + scanlinePattern * 0.15 * uScreenGlitch;
 
-        // Random color shift (stronger)
-        float hueShift = hash(vec2(floor(uTime * 10.0), 1.0)) * 0.5 * uScreenGlitch;
-        color.r += hueShift * 0.25;
-        color.g -= hueShift * 0.15;
-        color.b += (1.0 - hueShift) * 0.1;
+        // Animated color shift — smooth cycling
+        float huePhase = sin(uTime * 2.5) * 0.5 + 0.5;
+        color.r += huePhase * 0.15 * uScreenGlitch;
+        color.g -= huePhase * 0.08 * uScreenGlitch;
+        color.b += (1.0 - huePhase) * 0.1 * uScreenGlitch;
 
-        // Random brightness flicker
-        float brightnessFlicker = 0.85 + hash(vec2(floor(uTime * 6.0), 3.0)) * 0.3;
+        // Smooth brightness flicker
+        float brightnessFlicker = 0.9 + sin(uTime * 7.0) * 0.05 + sin(uTime * 13.0) * 0.05;
         color.rgb *= brightnessFlicker;
       }
 

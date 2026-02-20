@@ -42,12 +42,12 @@ function TitleBanner({ children }: { children: React.ReactNode }) {
 }
 
 export default function HomeScreen() {
-  const { auth, quickJoin, quickMatch, createRoom, joinRoom, ui } = useGameStore();
+  const { auth, quickJoin, quickMatch, createRoom, joinRoom, playSinglePlayer, ui } = useGameStore();
   const [name, setName] = useState(localStorage.getItem('dc_name') || '');
   const [roomCode, setRoomCode] = useState('');
   const [nameError, setNameError] = useState('');
 
-  const handleQuickJoin = async (action: 'match' | 'create') => {
+  const handleQuickJoin = async (action: 'match' | 'create' | 'single' | 'sandbox') => {
     if (!auth) {
       if (name.trim().length < 2 || name.trim().length > 20) {
         setNameError('Tên phải từ 2-20 ký tự');
@@ -57,11 +57,15 @@ export default function HomeScreen() {
       await quickJoin(name.trim());
       setTimeout(() => {
         if (action === 'match') useGameStore.getState().quickMatch();
-        else useGameStore.getState().createRoom();
+        else if (action === 'create') useGameStore.getState().createRoom();
+        else if (action === 'sandbox') useGameStore.getState().playSandbox();
+        else useGameStore.getState().playSinglePlayer();
       }, 500);
     } else {
       if (action === 'match') quickMatch();
-      else createRoom();
+      else if (action === 'create') createRoom();
+      else if (action === 'sandbox') useGameStore.getState().playSandbox();
+      else playSinglePlayer();
     }
   };
 
@@ -147,6 +151,18 @@ export default function HomeScreen() {
 
         <button
           className="btn btn-secondary btn-large btn-block"
+          onClick={() => handleQuickJoin('single')}
+          disabled={ui.connecting}
+        >
+          <svg width="18" height="18" viewBox="0 0 18 18" style={{ flexShrink: 0 }}>
+            <circle cx="9" cy="7" r="3.5" fill="none" stroke="currentColor" strokeWidth="2"/>
+            <path d="M3 16 Q3 12 9 12 Q15 12 15 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+          </svg>
+          Chơi Đơn
+        </button>
+
+        <button
+          className="btn btn-secondary btn-large btn-block"
           onClick={() => handleQuickJoin('create')}
           disabled={ui.connecting}
         >
@@ -156,6 +172,23 @@ export default function HomeScreen() {
             <line x1="6" y1="9" x2="12" y2="9" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
           </svg>
           Tạo Phòng Riêng
+        </button>
+
+        <button
+          className="btn btn-secondary btn-large btn-block"
+          onClick={() => handleQuickJoin('sandbox')}
+          disabled={ui.connecting}
+          style={{ borderStyle: 'dashed' }}
+        >
+          <svg width="18" height="18" viewBox="0 0 18 18" style={{ flexShrink: 0 }}>
+            <circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5"/>
+            <circle cx="9" cy="9" r="2" fill="currentColor"/>
+            <line x1="9" y1="2.5" x2="9" y2="5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+            <line x1="9" y1="13" x2="9" y2="15.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+            <line x1="2.5" y1="9" x2="5" y2="9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+            <line x1="13" y1="9" x2="15.5" y2="9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+          </svg>
+          Sandbox
         </button>
 
         <div style={{

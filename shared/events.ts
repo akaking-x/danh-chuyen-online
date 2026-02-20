@@ -42,6 +42,13 @@ export const CLIENT_EVENTS = {
   // De-buff cleanse
   CLEANSE_DEBUFF: 'cleanse_debuff',      // { augmentId: AugmentId }
 
+  // Single player
+  SINGLE_PLAYER_START: 'single_player_start',  // {}
+
+  // Sandbox
+  SANDBOX_START: 'sandbox_start',                        // {}
+  SANDBOX_TOGGLE_AUGMENT: 'sandbox_toggle_augment',      // { augmentId: AugmentId }
+
   // Surrender
   SURRENDER: 'surrender',               // {}
 
@@ -235,6 +242,13 @@ export interface ClientToServerPayloads {
   [CLIENT_EVENTS.HAND_MOVE]: { x: number; z: number };
   [CLIENT_EVENTS.EMOJI]: { type: string };
   [CLIENT_EVENTS.RECONNECT_GAME]: { token: string };
+
+  // Single player
+  [CLIENT_EVENTS.SINGLE_PLAYER_START]: {};
+
+  // Sandbox
+  [CLIENT_EVENTS.SANDBOX_START]: {};
+  [CLIENT_EVENTS.SANDBOX_TOGGLE_AUGMENT]: { augmentId: AugmentId };
 
   // Surrender
   [CLIENT_EVENTS.SURRENDER]: {};

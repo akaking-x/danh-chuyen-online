@@ -42,6 +42,9 @@ export class GameScene {
   private _ballLaunchTime = 0;
   private _ballAirTime = 0;
 
+  // Camera micro-punch for pick effect
+  private _cameraPunchY = 0;
+
   // Ambient dust particles
   private _dustPoints: THREE.Points;
   private _dustPositions: Float32Array;
@@ -293,8 +296,19 @@ export class GameScene {
     this.ball.update(dt);
     for (const stick of this.sticks) {
       stick.update(dt);
+      // Emit trailing sparkles for sticks still animating their pick
+      if (stick.isPickAnimating()) {
+        this.particles.emitPickTrail(stick.getWorldPosition());
+      }
     }
     this.particles.update(dt);
+
+    // Camera micro-punch spring-back
+    if (this._cameraPunchY !== 0) {
+      this.camera.position.y += this._cameraPunchY;
+      this._cameraPunchY *= Math.max(0, 1 - dt * 10); // fast spring back
+      if (Math.abs(this._cameraPunchY) < 0.001) this._cameraPunchY = 0;
+    }
 
     // Update hand position from joystick — only when it's my turn
     if (this._isMyTurn) {
@@ -612,6 +626,15 @@ export class GameScene {
 
   triggerTossAnimation(): void {
     this.handModel.triggerTossAnimation();
+  }
+
+  triggerPickEffect(stickIndex: number): void {
+    const stick = this.sticks[stickIndex];
+    if (stick) {
+      const pos = stick.getWorldPosition();
+      this.particles.emitPickBurst(pos);
+      this._cameraPunchY = 0.02;
+    }
   }
 
   triggerConfetti(): void {
